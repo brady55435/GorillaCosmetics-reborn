@@ -12,3 +12,4 @@ public class CosmeticDescriptor
 
 	public bool DisablePublicLobbies = false;
 }
+#Basic stuff
