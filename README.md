@@ -95,5 +95,11 @@ UnityEngine.PhysicsModule.dll
 ``` 
 from `Gorilla Tag\Gorilla Tag_Data\Managed`.
 
+
+**AI was used as I didn't feel like recreating everything cause this is super old and everything needed to be ported**
+
+
+
 ## Disclaimers
 This product is not affiliated with Gorilla Tag or Another Axiom LLC and is not endorsed or otherwise sponsored by Another Axiom LLC. Portions of the materials contained herein are property of Another Axiom LLC. ©2021 Another Axiom LLC.
+
