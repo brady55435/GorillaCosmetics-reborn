@@ -4,7 +4,7 @@ A PC cosmetic mod for Gorilla Tag that allows customizing the look of gorillas w
 
 ![An example of a custom gorilla](https://user-images.githubusercontent.com/34404266/108779287-7c9a8400-751b-11eb-8a9c-e279aaddf6dc.png)
 
-**Unfortunately the old stump mirror everyone like has been taking out of gorilla tag and no longer exist**  
+**Unfortunately the old stump mirror everyone liked has been taking out of gorilla tag and no longer exist**  
 ## For Model Creators
 
 If you'd like to create Materials or Hats, the unity project can be found here: https://github.com/legoandmars/GorillaCosmeticsUnityProject
