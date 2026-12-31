@@ -1,4 +1,3 @@
-<img width="1919" height="1079" alt="Screenshot 2026-12-31 132140" src="https://github.com/user-attachments/assets/ab54f612-2504-4d5d-a6ff-af36947bb0af" />
 # Gorilla Cosmetics
 
 A PC cosmetic mod for Gorilla Tag that allows customizing the look of gorillas with materials and hats.
