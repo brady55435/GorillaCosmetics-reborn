@@ -8,6 +8,13 @@ A Unity 6 port of **GorillaCosmetics** for Gorilla Tag that lets you equip custo
 **If you'd like to create Materials or Hats,the unity project can be found here but I haven't tested it yet so idk if it works but I will fix it soon if it doesn't work**
 [Project](https://github.com/brady55435/GorillaCosmeticsRebornUnityProject)
 
+**GorillaCosmetics Reborn loads these file types**
+Hats: .hat, .ghat
+Materials: .gmat, .material, .cmat
+Badges: .badge
+Holdables: .holdable (creates both a (L) left-hand and (R) right-hand item for each file)
+Shirts: .gshirt, .shirt
+
 
 
 ## Installation
