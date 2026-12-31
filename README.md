@@ -1,8 +1,9 @@
+<img width="1919" height="1079" alt="Screenshot 2026-12-31 132140" src="https://github.com/user-attachments/assets/ab54f612-2504-4d5d-a6ff-af36947bb0af" />
 # Gorilla Cosmetics
 
 A PC cosmetic mod for Gorilla Tag that allows customizing the look of gorillas with materials and hats.
 
-![An example of a custom gorilla](https://user-images.githubusercontent.com/34404266/108779287-7c9a8400-751b-11eb-8a9c-e279aaddf6dc.png)
+![An example of a custom gorilla](https://github.com/user-attachments/assets/ab54f612-2504-4d5d-a6ff-af36947bb0af)
 
 **Unfortunately the old stump mirror everyone liked has been taking out of gorilla tag and no longer exist**  
 ## For Model Creators
