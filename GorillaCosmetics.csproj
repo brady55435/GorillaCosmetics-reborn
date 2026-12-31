@@ -16,6 +16,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\stump_mirror" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="0Harmony">
       <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
     </Reference>
@@ -66,6 +70,10 @@
     </Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="CustomCosmetics">
+      <HintPath>Libs\CustomCosmetics.dll</HintPath>
+      <Private>false</Private>
     </Reference>
   </ItemGroup>
 

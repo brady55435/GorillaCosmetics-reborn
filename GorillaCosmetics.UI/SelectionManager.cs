@@ -32,15 +32,25 @@ public class SelectionManager : ISelectionManager
 
 	private List<GorillaMaterial> materials;
 
+	private List<GorillaCustomAsset> badges;
+
+	private List<GorillaCustomAsset> holdables;
+
+	private List<GorillaCustomAsset> shirts;
+
 	internal List<HatButton> hatButtons = new List<HatButton>();
 
 	internal List<MaterialButton> materialButtons = new List<MaterialButton>();
+
+	internal List<CustomAssetButton> customAssetButtons = new List<CustomAssetButton>();
 
 	private List<PageButton> pageButtons = new List<PageButton>();
 
 	private List<ViewButton> viewButtons = new List<ViewButton>();
 
-	private List<GorillaPressableButton> disabledCategoryButtons = new List<GorillaPressableButton>();
+	private List<GameObject> hiddenVanillaObjects = new List<GameObject>();
+
+	private List<GameObject> spawnedCustomObjects = new List<GameObject>();
 
 	private GameObject previewHat;
 
@@ -53,6 +63,16 @@ public class SelectionManager : ISelectionManager
 	public GorillaHat CurrentHat { get; private set; }
 
 	public GorillaMaterial CurrentMaterial { get; private set; }
+
+	public GorillaCustomAsset CurrentBadge { get; private set; }
+
+	public GorillaCustomAsset CurrentHoldable => CurrentRightHoldable ?? CurrentLeftHoldable;
+
+	public GorillaCustomAsset CurrentLeftHoldable { get; private set; }
+
+	public GorillaCustomAsset CurrentRightHoldable { get; private set; }
+
+	public GorillaCustomAsset CurrentShirt { get; private set; }
 
 	private ICustomCosmeticsController onlineCustomCosmeticsController { get; set; }
 
@@ -80,7 +100,17 @@ public class SelectionManager : ISelectionManager
 		}
 	}
 
-	private int PageCount => Mathf.CeilToInt((float)((view == ISelectionManager.SelectionView.Hat) ? hats.Count : materials.Count) / (float)PageSizeUsed);
+	private int CurrentItemCount => view switch
+	{
+		ISelectionManager.SelectionView.Hat => hats?.Count ?? 0,
+		ISelectionManager.SelectionView.Material => materials?.Count ?? 0,
+		ISelectionManager.SelectionView.Badge => badges?.Count ?? 0,
+		ISelectionManager.SelectionView.Holdable => holdables?.Count ?? 0,
+		ISelectionManager.SelectionView.Shirt => shirts?.Count ?? 0,
+		_ => 0
+	};
+
+	private int PageCount => Mathf.Max(1, Mathf.CeilToInt((float)CurrentItemCount / (float)PageSizeUsed));
 
 	public SelectionManager()
 	{
@@ -89,8 +119,12 @@ public class SelectionManager : ISelectionManager
 		{
 			offlineCustomCosmeticsController = GorillaTagger.Instance.offlineVRRig.gameObject.AddComponent<CustomCosmeticsController>();
 		}
-		hats = Plugin.AssetLoader.GetAssets<GorillaHat>();
-		materials = Plugin.AssetLoader.GetAssets<GorillaMaterial>();
+		hats = Plugin.AssetLoader.GetAssets<GorillaHat>() ?? new List<GorillaHat>();
+		materials = Plugin.AssetLoader.GetAssets<GorillaMaterial>() ?? new List<GorillaMaterial>();
+		AssetLoader loader = Plugin.AssetLoader as AssetLoader;
+		badges = loader?.GetCustomAssets(GorillaCustomAsset.AssetKind.Badge) ?? new List<GorillaCustomAsset>();
+		holdables = loader?.GetCustomAssets(GorillaCustomAsset.AssetKind.Holdable) ?? new List<GorillaCustomAsset>();
+		shirts = loader?.GetCustomAssets(GorillaCustomAsset.AssetKind.Shirt) ?? new List<GorillaCustomAsset>();
 		CosmeticWardrobe[] allWardrobes = UnityEngine.Object.FindObjectsByType<CosmeticWardrobe>(FindObjectsSortMode.None);
 		Vector3 playerPos = GorillaTagger.Instance.offlineVRRig.transform.position;
 		wardrobe = allWardrobes
@@ -277,12 +311,16 @@ public class SelectionManager : ISelectionManager
 			if (viewButton != null) UnityEngine.Object.Destroy(viewButton);
 		}
 		viewButtons = new List<ViewButton>();
-		foreach (GorillaPressableButton btn in disabledCategoryButtons)
+		foreach (GameObject obj in spawnedCustomObjects)
 		{
-			if (btn == null) continue;
-			btn.enabled = true;
+			if (obj != null) UnityEngine.Object.Destroy(obj);
 		}
-		disabledCategoryButtons.Clear();
+		spawnedCustomObjects.Clear();
+		foreach (GameObject obj in hiddenVanillaObjects)
+		{
+			if (obj != null) obj.SetActive(true);
+		}
+		hiddenVanillaObjects.Clear();
 		if (wardrobe != null)
 		{
 			Traverse.Create(wardrobe).Method("HandleCosmeticsUpdated").GetValue();
@@ -301,48 +339,166 @@ public class SelectionManager : ISelectionManager
 			var prev = GetPrevSelection(wardrobe);
 			if (prev != null)
 			{
-				PageButton pageButton = prev.gameObject.AddComponent<PageButton>();
-				pageButton.Forward = false;
-				pageButtons.Add(pageButton);
+				SpawnPageButton(prev, false, "CustomPrevPageButton");
 			}
 			var next = GetNextSelection(wardrobe);
 			if (next != null)
 			{
-				PageButton pageButton2 = next.gameObject.AddComponent<PageButton>();
-				pageButton2.Forward = true;
-				pageButtons.Add(pageButton2);
+				SpawnPageButton(next, true, "CustomNextPageButton");
 			}
 			var categories = GetCategories(wardrobe);
+			List<(ISelectionManager.SelectionView View, string Name)> activeCategories = new List<(ISelectionManager.SelectionView, string)>();
+			if (hats != null && hats.Count > 0) activeCategories.Add((ISelectionManager.SelectionView.Hat, "CustomHatsButton"));
+			if (materials != null && materials.Count > 0) activeCategories.Add((ISelectionManager.SelectionView.Material, "CustomMaterialButton"));
+			if (badges != null && badges.Count > 0) activeCategories.Add((ISelectionManager.SelectionView.Badge, "CustomBadgesButton"));
+			if (holdables != null && holdables.Count > 0) activeCategories.Add((ISelectionManager.SelectionView.Holdable, "CustomHoldablesButton"));
+			if (shirts != null && shirts.Count > 0) activeCategories.Add((ISelectionManager.SelectionView.Shirt, "CustomShirtsButton"));
+
 			if (categories != null)
 			{
+				List<CosmeticCategoryButton> validButtons = new List<CosmeticCategoryButton>();
+
 				foreach (CosmeticWardrobe.CosmeticWardrobeCategory cat in categories)
 				{
 					if (cat.button == null) continue;
-					if (cat.category == CosmeticsController.CosmeticCategory.Hat)
+					validButtons.Add(cat.button);
+					HideVanillaCategoryButton(cat.button);
+				}
+
+				if (validButtons.Count > 0)
+				{
+					Vector3 leftToRight = (next != null && prev != null)
+						? (next.transform.position - prev.transform.position).normalized
+						: wardrobe.transform.right;
+					float avgY = validButtons.Average(b => b.transform.position.y);
+					List<CosmeticCategoryButton> orderedSlots = validButtons
+						.Where(b => b.transform.position.y >= avgY)
+						.OrderBy(b => Vector3.Dot(b.transform.position, leftToRight))
+						.Concat(validButtons
+							.Where(b => b.transform.position.y < avgY)
+							.OrderBy(b => Vector3.Dot(b.transform.position, leftToRight)))
+						.ToList();
+
+					for (int i = 0; i < activeCategories.Count && i < orderedSlots.Count; i++)
 					{
-						ViewButton viewButton = cat.button.gameObject.AddComponent<ViewButton>();
-						viewButton.SetView(ISelectionManager.SelectionView.Hat);
-						viewButtons.Add(viewButton);
-					}
-					else if (cat.category == CosmeticsController.CosmeticCategory.Face)
-					{
-						ViewButton viewButton2 = cat.button.gameObject.AddComponent<ViewButton>();
-						viewButton2.SetView(ISelectionManager.SelectionView.Material);
-						viewButtons.Add(viewButton2);
-					}
-					else
-					{
-						cat.button.enabled = false;
-						disabledCategoryButtons.Add(cat.button);
+						SpawnCustomCategoryButton(orderedSlots[i], activeCategories[i].View, activeCategories[i].Name);
 					}
 				}
 			}
+			SetView(activeCategories.Count > 0 ? activeCategories[0].View : ISelectionManager.SelectionView.Hat);
+			return;
 		}
 		catch (Exception arg)
 		{
 			Debug.LogError($"GorillaCosmetics: Failed to create direction buttons: {arg}");
 		}
 		SetView(ISelectionManager.SelectionView.Hat);
+	}
+
+	private void SpawnPageButton(GorillaPressableButton slotBtn, bool forward, string objectName)
+	{
+		if (slotBtn == null) return;
+		HideVanillaObject(slotBtn.gameObject);
+
+		GameObject clonedBtn = UnityEngine.Object.Instantiate(slotBtn.gameObject, slotBtn.transform.parent);
+		clonedBtn.name = objectName;
+		clonedBtn.transform.localPosition = slotBtn.transform.localPosition;
+		clonedBtn.transform.localRotation = slotBtn.transform.localRotation;
+		clonedBtn.transform.localScale = slotBtn.transform.localScale;
+		clonedBtn.SetActive(true);
+
+		foreach (GorillaPressableButton existingBtn in clonedBtn.GetComponents<GorillaPressableButton>())
+		{
+			UnityEngine.Object.DestroyImmediate(existingBtn);
+		}
+
+		MeshRenderer clonedRenderer = clonedBtn.GetComponent<MeshRenderer>() ?? clonedBtn.GetComponentInChildren<MeshRenderer>();
+		spawnedCustomObjects.Add(clonedBtn);
+
+		Material litMat = GetDisplays(wardrobe)?.FirstOrDefault().selectButton?.pressedMaterial ?? slotBtn.pressedMaterial;
+		Material offMat = Traverse.Create(slotBtn).Field("disabledMaterial").GetValue<Material>() ?? slotBtn.unpressedMaterial ?? clonedRenderer?.sharedMaterial;
+
+		PageButton pageBtn = clonedBtn.AddComponent<PageButton>();
+		pageBtn.Initialize(litMat, offMat, clonedRenderer, slotBtn.debounceTime, forward);
+		pageButtons.Add(pageBtn);
+	}
+
+	private void HideVanillaObject(GameObject obj)
+	{
+		if (obj != null && obj.activeSelf && !hiddenVanillaObjects.Contains(obj))
+		{
+			obj.SetActive(false);
+			hiddenVanillaObjects.Add(obj);
+		}
+	}
+
+	private void HideVanillaCategoryButton(CosmeticCategoryButton btn)
+	{
+		if (btn == null) return;
+		HideVanillaObject(btn.gameObject);
+		HideVanillaObject(btn.myTmpText?.gameObject);
+		HideVanillaObject(btn.myText?.gameObject);
+
+		var tr = Traverse.Create(btn);
+		HideVanillaObject(tr.Field("equippedIcon").GetValue<SpriteRenderer>()?.gameObject);
+		HideVanillaObject(tr.Field("equippedLeftIcon").GetValue<SpriteRenderer>()?.gameObject);
+		HideVanillaObject(tr.Field("equippedRightIcon").GetValue<SpriteRenderer>()?.gameObject);
+	}
+
+	private void SpawnCustomCategoryButton(CosmeticCategoryButton slotBtn, ISelectionManager.SelectionView targetView, string objectName)
+	{
+		if (slotBtn == null) return;
+
+		GameObject clonedBtn = UnityEngine.Object.Instantiate(slotBtn.gameObject, slotBtn.transform.parent);
+		clonedBtn.name = objectName;
+		clonedBtn.transform.localPosition = slotBtn.transform.localPosition;
+		clonedBtn.transform.localRotation = slotBtn.transform.localRotation;
+		clonedBtn.transform.localScale = slotBtn.transform.localScale;
+		clonedBtn.SetActive(true);
+
+		foreach (SpriteRenderer sr in clonedBtn.GetComponentsInChildren<SpriteRenderer>(true))
+		{
+			UnityEngine.Object.Destroy(sr);
+		}
+		foreach (Component c in clonedBtn.GetComponentsInChildren<Component>(true))
+		{
+			if (c != null && c.GetType().Name == "ReparentOnAwakeWithRenderer")
+			{
+				UnityEngine.Object.Destroy(c);
+			}
+		}
+
+		TMPro.TMP_Text clonedText = null;
+		if (slotBtn.myTmpText != null)
+		{
+			clonedText = UnityEngine.Object.Instantiate(slotBtn.myTmpText, slotBtn.myTmpText.transform.parent);
+			clonedText.gameObject.name = objectName + "_Text";
+			foreach (Component c in clonedText.GetComponents<Component>())
+			{
+				if (c != null && c.GetType().Name == "ReparentOnAwakeWithRenderer")
+				{
+					UnityEngine.Object.Destroy(c);
+				}
+			}
+			clonedText.transform.position = slotBtn.myTmpText.transform.position;
+			clonedText.transform.rotation = slotBtn.myTmpText.transform.rotation;
+			clonedText.transform.localScale = slotBtn.myTmpText.transform.localScale;
+			clonedText.gameObject.SetActive(true);
+			clonedText.enabled = true;
+			spawnedCustomObjects.Add(clonedText.gameObject);
+		}
+
+		foreach (GorillaPressableButton existingBtn in clonedBtn.GetComponents<GorillaPressableButton>())
+		{
+			UnityEngine.Object.DestroyImmediate(existingBtn);
+		}
+
+		MeshRenderer clonedRenderer = clonedBtn.GetComponent<MeshRenderer>() ?? clonedBtn.GetComponentInChildren<MeshRenderer>();
+		spawnedCustomObjects.Add(clonedBtn);
+
+		ViewButton viewButton = clonedBtn.AddComponent<ViewButton>();
+		viewButton.Initialize(slotBtn.pressedMaterial, slotBtn.unpressedMaterial, clonedRenderer, slotBtn.debounceTime, clonedText, null, targetView);
+		viewButtons.Add(viewButton);
 	}
 
 	public void NextPage()
@@ -367,8 +523,16 @@ public class SelectionManager : ISelectionManager
 	{
 		this.view = view;
 		page = 0;
+		foreach (ViewButton vb in viewButtons)
+		{
+			if (vb != null)
+			{
+				vb.UpdateSelectionVisual(vb.View == view);
+			}
+		}
 		hatButtons = new List<HatButton>();
 		materialButtons = new List<MaterialButton>();
+		customAssetButtons = new List<CustomAssetButton>();
 		var displays = GetDisplays(wardrobe);
 		if (displays != null)
 		{
@@ -396,6 +560,15 @@ public class SelectionManager : ISelectionManager
 					materialButtons.Add(item);
 					break;
 				}
+				case ISelectionManager.SelectionView.Badge:
+				case ISelectionManager.SelectionView.Holdable:
+				case ISelectionManager.SelectionView.Shirt:
+				{
+					CustomAssetButton cab = display.selectButton.gameObject.AddComponent<CustomAssetButton>();
+					cab.Initialize(display.selectButton, display.displayHead);
+					customAssetButtons.Add(cab);
+					break;
+				}
 				}
 			}
 		}
@@ -412,8 +585,40 @@ public class SelectionManager : ISelectionManager
 		case ISelectionManager.SelectionView.Material:
 			UpdateMaterialView();
 			break;
+		case ISelectionManager.SelectionView.Badge:
+			UpdateCustomAssetView(badges);
+			break;
+		case ISelectionManager.SelectionView.Holdable:
+			UpdateCustomAssetView(holdables);
+			break;
+		case ISelectionManager.SelectionView.Shirt:
+			UpdateCustomAssetView(shirts);
+			break;
 		}
 		UpdateHeadModel();
+		UpdatePageButtons();
+	}
+
+	private void UpdatePageButtons()
+	{
+		bool hasPrev = page > 0;
+		bool hasNext = page < PageCount - 1;
+		foreach (PageButton pb in pageButtons)
+		{
+			if (pb != null)
+			{
+				pb.SetHasMore(pb.Forward ? hasNext : hasPrev);
+			}
+		}
+	}
+
+	private void UpdateCustomAssetView(List<GorillaCustomAsset> source)
+	{
+		List<GorillaCustomAsset> list = (source ?? new List<GorillaCustomAsset>()).Skip(page * PageSizeUsed).Take(PageSizeUsed).ToList();
+		for (int i = 0; i < customAssetButtons.Count; i++)
+		{
+			customAssetButtons[i].SetAsset((i < list.Count) ? list[i] : null);
+		}
 	}
 
 	private void UpdateHatView()
@@ -529,6 +734,98 @@ public class SelectionManager : ISelectionManager
 			onlineCustomCosmeticsController?.ResetMaterial();
 		}
 		UpdateHeadModel();
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void SetBadge(GorillaCustomAsset badge)
+	{
+		if (badge == null) { ResetBadge(); return; }
+		CurrentBadge = badge;
+		offlineCustomCosmeticsController?.SetBadge(badge);
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.SetBadge(badge);
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void ResetBadge()
+	{
+		CurrentBadge = null;
+		offlineCustomCosmeticsController?.ResetBadge();
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.ResetBadge();
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void SetHoldable(GorillaCustomAsset holdable)
+	{
+		if (holdable == null) { ResetHoldable(); return; }
+		if (holdable.HoldableHand == GorillaCustomAsset.HandSide.Left)
+			CurrentLeftHoldable = holdable;
+		else
+			CurrentRightHoldable = holdable;
+		offlineCustomCosmeticsController?.SetHoldable(holdable);
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.SetHoldable(holdable);
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void ResetHoldable(bool leftHand)
+	{
+		if (leftHand) CurrentLeftHoldable = null;
+		else CurrentRightHoldable = null;
+		offlineCustomCosmeticsController?.ResetHoldable(leftHand);
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.ResetHoldable(leftHand);
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void ResetHoldable()
+	{
+		CurrentLeftHoldable = null;
+		CurrentRightHoldable = null;
+		offlineCustomCosmeticsController?.ResetHoldable();
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.ResetHoldable();
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void SetShirt(GorillaCustomAsset shirt)
+	{
+		if (shirt == null) { ResetShirt(); return; }
+		CurrentShirt = shirt;
+		offlineCustomCosmeticsController?.SetShirt(shirt);
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.SetShirt(shirt);
+		}
+		OnCosmeticsUpdated?.Invoke();
+	}
+
+	public void ResetShirt()
+	{
+		CurrentShirt = null;
+		offlineCustomCosmeticsController?.ResetShirt();
+		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
+		{
+			onlineCustomCosmeticsController = VRRig.LocalRig.GetComponent<ICustomCosmeticsController>() ?? VRRig.LocalRig.gameObject.AddComponent<CustomCosmeticsController>();
+			onlineCustomCosmeticsController?.ResetShirt();
+		}
 		OnCosmeticsUpdated?.Invoke();
 	}
 

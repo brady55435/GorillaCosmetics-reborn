@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GorillaCosmetics.Utils;
 using UnityEngine;
 
@@ -24,10 +25,28 @@ public class GorillaMaterial : IAsset
 				(AssetBundle, PackageJSON) tuple = PackageUtils.AssetBundleAndJSONFromPackage(FileName);
 				AssetBundle = tuple.Item1;
 				PackageJSON item = tuple.Item2;
-				GameObject gameObject = AssetBundle.LoadAsset<GameObject>("_Material");
-				material = UnityEngine.Object.Instantiate(gameObject.GetComponent<Renderer>().sharedMaterial);
+				GameObject gameObject = AssetBundle.LoadAsset<GameObject>("_Material")
+					?? AssetBundle.LoadAllAssets<GameObject>().FirstOrDefault();
+				Material rawMat = gameObject != null
+					? gameObject.GetComponentInChildren<Renderer>(true)?.sharedMaterial
+					: AssetBundle.LoadAllAssets<Material>().FirstOrDefault();
+				material = UnityEngine.Object.Instantiate(rawMat);
 				PackageUtils.UpgradeMaterialForURP(material);
-				Descriptor = PackageUtils.ConvertJsonToDescriptor(item);
+				if (item != null)
+				{
+					Descriptor = PackageUtils.ConvertJsonToDescriptor(item);
+				}
+				else
+				{
+					Descriptor = new CosmeticDescriptor();
+					var md = gameObject != null ? gameObject.GetComponent<MaterialDescriptor>() : null;
+					Descriptor.Name = (md != null && !string.IsNullOrWhiteSpace(md.Name))
+						? md.Name
+						: System.IO.Path.GetFileNameWithoutExtension(FileName);
+					Descriptor.AuthorName = md != null ? md.Author : "Unknown";
+					Descriptor.Description = md != null ? md.Description : "";
+					Descriptor.CustomColors = md != null && md.customColours;
+				}
 				AssetBundle.Unload(false);
 				return;
 			}
@@ -51,6 +70,11 @@ public class GorillaMaterial : IAsset
 	public GameObject GetPreviewOrb(Transform parent)
 	{
 		GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+		Collider col = gameObject.GetComponent<Collider>();
+		if (col != null)
+		{
+			UnityEngine.Object.Destroy(col);
+		}
 		gameObject.layer = 18;
 		gameObject.transform.SetParent(parent);
 		gameObject.transform.localPosition = Constants.PreviewOrbLocalPosition;

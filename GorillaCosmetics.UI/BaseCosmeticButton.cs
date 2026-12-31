@@ -9,6 +9,8 @@ public class BaseCosmeticButton : GorillaPressableButton
 
 	protected HeadModel controlledModel;
 
+	private float originalTmpFontSize = -1f;
+
 	public void Initialize(GorillaPressableButton original, HeadModel headModel)
 	{
 		originalButton = original;
@@ -24,6 +26,11 @@ public class BaseCosmeticButton : GorillaPressableButton
 			onText = originalButton.onText;
 			myText = originalButton.myText;
 			myTmpText = originalButton.myTmpText;
+			if (myTmpText != null)
+			{
+				originalTmpFontSize = myTmpText.fontSize;
+				myTmpText.fontSize *= 0.85f;
+			}
 		}
 		if (controlledModel != null)
 		{
@@ -43,7 +50,14 @@ public class BaseCosmeticButton : GorillaPressableButton
 	public void OnDestroy()
 	{
 		if (myText != null) myText.text = offText;
-		if (myTmpText != null) myTmpText.text = offText;
+		if (myTmpText != null)
+		{
+			myTmpText.text = offText;
+			if (originalTmpFontSize > 0f)
+			{
+				myTmpText.fontSize = originalTmpFontSize;
+			}
+		}
 		if (originalButton != null)
 		{
 			originalButton.enabled = true;

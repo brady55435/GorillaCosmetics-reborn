@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using GorillaCosmetics.Utils;
 using UnityEngine;
 
@@ -24,7 +25,8 @@ public class GorillaHat : IAsset
 				(AssetBundle, PackageJSON) tuple = PackageUtils.AssetBundleAndJSONFromPackage(FileName);
 				assetBundle = tuple.Item1;
 				PackageJSON item = tuple.Item2;
-				assetTemplate = assetBundle.LoadAsset<GameObject>("_Hat");
+				assetTemplate = assetBundle.LoadAsset<GameObject>("_Hat")
+					?? assetBundle.LoadAllAssets<GameObject>().FirstOrDefault();
 				PackageUtils.UpgradeMaterialsForURP(assetTemplate);
 				Collider[] componentsInChildren = assetTemplate.GetComponentsInChildren<Collider>();
 				foreach (Collider collider in componentsInChildren)
@@ -32,7 +34,21 @@ public class GorillaHat : IAsset
 					collider.enabled = false;
 				}
 				assetTemplate.SetActive(value: false);
-				Descriptor = PackageUtils.ConvertJsonToDescriptor(item);
+				if (item != null)
+				{
+					Descriptor = PackageUtils.ConvertJsonToDescriptor(item);
+				}
+				else
+				{
+					Descriptor = new CosmeticDescriptor();
+					var hd = assetTemplate.GetComponent<HatDescriptor>();
+					Descriptor.Name = (hd != null && !string.IsNullOrWhiteSpace(hd.Name))
+						? hd.Name
+						: System.IO.Path.GetFileNameWithoutExtension(FileName);
+					Descriptor.AuthorName = hd != null ? hd.Author : "Unknown";
+					Descriptor.Description = hd != null ? hd.Description : "";
+					Descriptor.CustomColors = hd != null && hd.customColours;
+				}
 				assetBundle.Unload(false);
 				assetBundle = null;
 				return;

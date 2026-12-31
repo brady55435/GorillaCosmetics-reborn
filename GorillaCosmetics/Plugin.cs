@@ -1,12 +1,13 @@
 using System;
 using BepInEx;
+using BepInEx.Configuration;
 using GorillaCosmetics.HarmonyPatches;
 using GorillaCosmetics.UI;
 using UnityEngine;
 
 namespace GorillaCosmetics;
 
-[BepInPlugin("org.legoandmars.gorillatag.gorillacosmetics", "Gorilla Cosmetics", "3.0.2")]
+[BepInPlugin("org.legoandmars.gorillatag.gorillacosmetics", "Gorilla Cosmetics", "3.1.0")]
 public class Plugin : BaseUnityPlugin
 {
 	public static IAssetLoader AssetLoader { get; private set; }
@@ -15,8 +16,18 @@ public class Plugin : BaseUnityPlugin
 
 	public static ICosmeticsNetworker CosmeticsNetworker { get; private set; }
 
+	private ConfigEntry<bool> _showDebugGuiConfig;
+
+	private GameObject _networkerObject;
+
 	private void Awake()
 	{
+		_showDebugGuiConfig = Config.Bind(
+			"Debug",
+			"ShowDebugGui",
+			true,
+			"Show the on-screen debug GUI buttons. Press 'Hide Debug GUI' in-game to turn it off; set to true or delete this config file to restore it.");
+
 		GorillaTagger.OnPlayerSpawned(() => OnGameInitialized(this, EventArgs.Empty));
 		try
 		{
@@ -32,7 +43,23 @@ public class Plugin : BaseUnityPlugin
 	{
 		AssetLoader = new AssetLoader();
 		SelectionManager = new SelectionManager();
-		CosmeticsNetworker = base.gameObject.AddComponent<CosmeticsNetworker>();
+		if (_networkerObject == null)
+		{
+			_networkerObject = new GameObject("GorillaCosmeticsNetworker");
+			DontDestroyOnLoad(_networkerObject);
+			CosmeticsNetworker = _networkerObject.AddComponent<CosmeticsNetworker>();
+		}
+		StumpMirrorManager.TrySpawnMirror();
+	}
+
+	private void OnDestroy()
+	{
+		if (_networkerObject != null)
+		{
+			Destroy(_networkerObject);
+			_networkerObject = null;
+		}
+		StumpMirrorManager.Cleanup();
 	}
 
 	public static void Log(object message)
@@ -42,11 +69,17 @@ public class Plugin : BaseUnityPlugin
 
 	private void OnGUI()
 	{
-		if (SelectionManager == null)
+		if (SelectionManager == null || _showDebugGuiConfig == null || !_showDebugGuiConfig.Value)
 		{
 			return;
 		}
-		int y = 50;
+		int y = 20;
+		if (GUI.Button(new Rect(20f, y, 110f, 20f), "Hide Debug GUI"))
+		{
+			_showDebugGuiConfig.Value = false;
+			Config.Save();
+			return;
+		}
 		if (GUI.Button(new Rect(20f, GetY(), 100f, 20f), "Next Page"))
 		{
 			SelectionManager.NextPage();

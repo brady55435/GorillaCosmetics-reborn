@@ -1,8 +1,3 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -10,80 +5,38 @@ namespace GorillaCosmetics.UI;
 
 public class ViewButton : GorillaPressableButton
 {
-	private ISelectionManager.SelectionView view;
-
-	public float buttonFadeTime = 0.25f;
-
-	private GorillaPressableButton originalButton;
+	public ISelectionManager.SelectionView View { get; private set; }
 
 	private bool sendPress = false;
 
-	private string defaultText;
-
-	private string defaultTmpText;
-
-	private List<SpriteRenderer> hiddenSprites = new List<SpriteRenderer>();
+	private bool isSelected = false;
 
 	public void Awake()
 	{
-		originalButton = GetComponents<GorillaPressableButton>().FirstOrDefault((GorillaPressableButton b) => b != this);
-		if (originalButton != null)
-		{
-			originalButton.enabled = false;
-			pressedMaterial = originalButton.pressedMaterial;
-			unpressedMaterial = originalButton.unpressedMaterial;
-			buttonRenderer = originalButton.buttonRenderer;
-			debounceTime = originalButton.debounceTime;
-			myText = originalButton.myText;
-			myTmpText = originalButton.myTmpText;
-		}
 		foreach (SpriteRenderer sr in GetComponentsInChildren<SpriteRenderer>(true))
-		{
-			if (sr != null && sr.enabled)
-			{
-				sr.enabled = false;
-				hiddenSprites.Add(sr);
-			}
-		}
-		if (originalButton is CosmeticCategoryButton catBtn)
-		{
-			var tr = Traverse.Create(catBtn);
-			SpriteRenderer[] catIcons = new SpriteRenderer[]
-			{
-				tr.Field("equippedIcon").GetValue<SpriteRenderer>(),
-				tr.Field("equippedLeftIcon").GetValue<SpriteRenderer>(),
-				tr.Field("equippedRightIcon").GetValue<SpriteRenderer>()
-			};
-			foreach (SpriteRenderer sr in catIcons)
-			{
-				if (sr != null && sr.enabled && !hiddenSprites.Contains(sr))
-				{
-					sr.enabled = false;
-					hiddenSprites.Add(sr);
-				}
-			}
-		}
-		defaultText = myText != null ? myText.text : null;
-		defaultTmpText = myTmpText != null ? myTmpText.text : null;
-		onPressButton = new UnityEvent();
-	}
-
-	public void OnDestroy()
-	{
-		if (originalButton != null)
-		{
-			originalButton.enabled = true;
-		}
-		foreach (SpriteRenderer sr in hiddenSprites)
 		{
 			if (sr != null)
 			{
-				sr.enabled = true;
+				UnityEngine.Object.Destroy(sr);
 			}
 		}
-		hiddenSprites.Clear();
-		if (myText != null) myText.text = defaultText;
-		if (myTmpText != null) myTmpText.text = defaultTmpText;
+		onPressButton = new UnityEvent();
+	}
+
+	public void Initialize(Material pressedMat, Material unpressedMat, MeshRenderer renderer, float debounce, TMPro.TMP_Text tmpText, UnityEngine.UI.Text legacyText, ISelectionManager.SelectionView targetView)
+	{
+		pressedMaterial = pressedMat;
+		unpressedMaterial = unpressedMat;
+		buttonRenderer = renderer;
+		debounceTime = debounce;
+		myTmpText = tmpText;
+		if (myTmpText != null)
+		{
+			myTmpText.fontSize *= 0.78f;
+			myTmpText.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+		}
+		myText = legacyText;
+		SetView(targetView);
 	}
 
 	public void Update()
@@ -91,14 +44,22 @@ public class ViewButton : GorillaPressableButton
 		if (sendPress)
 		{
 			sendPress = false;
-			Plugin.SelectionManager.SetView(view);
+			Plugin.SelectionManager.SetView(View);
 		}
 	}
 
 	public void SetView(ISelectionManager.SelectionView view)
 	{
-		this.view = view;
-		string label = view == ISelectionManager.SelectionView.Hat ? "HATS" : "MATERIAL";
+		View = view;
+		string label = view switch
+		{
+			ISelectionManager.SelectionView.Hat => "HATS\n(.hat)",
+			ISelectionManager.SelectionView.Material => "MATERIAL\n(.gmat)",
+			ISelectionManager.SelectionView.Badge => "BADGES\n(.badge)",
+			ISelectionManager.SelectionView.Holdable => "HOLDABLE\n(.holdable)",
+			ISelectionManager.SelectionView.Shirt => "SHIRTS\n(.gshirt)",
+			_ => "CUSTOM"
+		};
 		if (myText != null)
 		{
 			myText.enabled = true;
@@ -111,29 +72,27 @@ public class ViewButton : GorillaPressableButton
 		}
 	}
 
+	public void UpdateSelectionVisual(bool selected)
+	{
+		isSelected = selected;
+		UpdateColor();
+	}
+
 	public override void ButtonActivation()
 	{
 		base.ButtonActivation();
 		sendPress = true;
-		StartCoroutine(ButtonColorUpdate());
 	}
 
 	public override void UpdateColor()
 	{
-	}
-
-	private IEnumerator ButtonColorUpdate()
-	{
-		try
+		if (buttonRenderer != null)
 		{
+			Material targetMat = isSelected ? pressedMaterial : unpressedMaterial;
+			if (targetMat != null)
+			{
+				buttonRenderer.material = targetMat;
+			}
 		}
-		catch (Exception ex)
-		{
-			Exception e = ex;
-			Debug.LogException(e);
-		}
-		buttonRenderer.material = pressedMaterial;
-		yield return new WaitForSeconds(buttonFadeTime);
-		buttonRenderer.material = unpressedMaterial;
 	}
 }

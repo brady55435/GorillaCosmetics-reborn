@@ -1,4 +1,5 @@
 using System.Linq;
+using UnityEngine;
 using UnityEngine.Events;
 
 namespace GorillaCosmetics.UI;
@@ -6,6 +7,12 @@ namespace GorillaCosmetics.UI;
 public class PageButton : GorillaPressableButton
 {
 	private GorillaPressableButton originalButton;
+
+	private bool canPage;
+
+	private Material litMaterial;
+
+	private Material offMaterial;
 
 	public bool Forward { get; set; } = true;
 
@@ -23,6 +30,37 @@ public class PageButton : GorillaPressableButton
 			myTmpText = originalButton.myTmpText;
 		}
 		onPressButton = new UnityEvent();
+	}
+
+	public void Initialize(Material litMat, Material offMat, MeshRenderer renderer, float debounce, bool forward)
+	{
+		litMaterial = litMat;
+		offMaterial = offMat;
+		pressedMaterial = litMat;
+		unpressedMaterial = offMat;
+		buttonRenderer = renderer;
+		debounceTime = debounce;
+		Forward = forward;
+		UpdateColor();
+	}
+
+	public void SetHasMore(bool hasMore)
+	{
+		canPage = hasMore;
+		isOn = hasMore;
+		UpdateColor();
+	}
+
+	public override void UpdateColor()
+	{
+		if (buttonRenderer != null)
+		{
+			Material targetMat = canPage ? litMaterial : offMaterial;
+			if (targetMat != null)
+			{
+				buttonRenderer.material = targetMat;
+			}
+		}
 	}
 
 	public void OnDestroy()

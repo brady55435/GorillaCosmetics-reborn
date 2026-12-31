@@ -10,8 +10,11 @@ namespace GorillaCosmetics;
 public class AssetLoader : IAssetLoader
 {
 	private const string MaterialsLocation = "Materials";
-
 	private const string HatsLocation = "Hats";
+	private const string BadgesLocation = "Badges";
+	private const string HoldablesLocation = "Holdables";
+	private const string ShirtsLocation = "Shirts";
+	private const string CustomCosmeticsLocation = "CustomCosmetics";
 
 	private Dictionary<Type, List<IAsset>> assets;
 
@@ -54,23 +57,62 @@ public class AssetLoader : IAssetLoader
 		return null;
 	}
 
+	public List<GorillaCustomAsset> GetCustomAssets(GorillaCustomAsset.AssetKind kind)
+	{
+		var all = GetAssets<GorillaCustomAsset>();
+		return all != null ? all.Where(a => a.Kind == kind).ToList() : new List<GorillaCustomAsset>();
+	}
+
 	private static Dictionary<Type, List<IAsset>> GetAllAssets()
 	{
 		Dictionary<Type, List<IAsset>> dictionary = new Dictionary<Type, List<IAsset>>();
-		string directoryName = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
-		string materialsDir = Path.Combine(directoryName, MaterialsLocation);
-		string hatsDir = Path.Combine(directoryName, HatsLocation);
+		string root = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
+		string materialsDir = Path.Combine(root, MaterialsLocation);
+		string hatsDir = Path.Combine(root, HatsLocation);
+		string badgesDir = Path.Combine(root, BadgesLocation);
+		string holdablesDir = Path.Combine(root, HoldablesLocation);
+		string shirtsDir = Path.Combine(root, ShirtsLocation);
+		string customDir = Path.Combine(root, CustomCosmeticsLocation);
+
 		Directory.CreateDirectory(materialsDir);
 		Directory.CreateDirectory(hatsDir);
-		IEnumerable<string> filters = new List<string> { "*.material", "*.gmat" };
-		IEnumerable<string> fileNames = GetFileNames(materialsDir, filters, SearchOption.TopDirectoryOnly);
-		IEnumerable<IAsset> source = LoadMaterials(fileNames);
-		dictionary.Add(typeof(GorillaMaterial), source.ToList());
-		IEnumerable<string> filters2 = new List<string> { "*.hat", "*.ghat" };
-		IEnumerable<string> fileNames2 = GetFileNames(hatsDir, filters2, SearchOption.TopDirectoryOnly);
-		IEnumerable<IAsset> source2 = LoadHats(fileNames2);
-		dictionary.Add(typeof(GorillaHat), source2.ToList());
+		Directory.CreateDirectory(badgesDir);
+		Directory.CreateDirectory(holdablesDir);
+		Directory.CreateDirectory(shirtsDir);
+		Directory.CreateDirectory(customDir);
+
+		string[] searchRoots = [materialsDir, hatsDir, badgesDir, holdablesDir, shirtsDir, customDir];
+
+		IEnumerable<string> materialFiles = GetFileNamesAcross(searchRoots, ["*.material", "*.gmat", "*.cmat"]);
+		dictionary.Add(typeof(GorillaMaterial), LoadMaterials(materialFiles).Cast<IAsset>().ToList());
+
+		IEnumerable<string> hatFiles = GetFileNamesAcross(searchRoots, ["*.hat", "*.ghat"]);
+		dictionary.Add(typeof(GorillaHat), LoadHats(hatFiles).Cast<IAsset>().ToList());
+
+		List<IAsset> customAssets = new List<IAsset>();
+		customAssets.AddRange(LoadCustomAssets(GetFileNamesAcross(searchRoots, ["*.badge"]), GorillaCustomAsset.AssetKind.Badge));
+		customAssets.AddRange(LoadCustomAssets(GetFileNamesAcross(searchRoots, ["*.holdable"]), GorillaCustomAsset.AssetKind.Holdable));
+		customAssets.AddRange(LoadCustomAssets(GetFileNamesAcross(searchRoots, ["*.gshirt", "*.shirt"]), GorillaCustomAsset.AssetKind.Shirt));
+		dictionary.Add(typeof(GorillaCustomAsset), customAssets);
+
 		return dictionary;
+	}
+
+	private static IEnumerable<string> GetFileNamesAcross(string[] roots, string[] filters)
+	{
+		HashSet<string> results = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		foreach (string dir in roots)
+		{
+			if (!Directory.Exists(dir)) continue;
+			foreach (string filter in filters)
+			{
+				foreach (string file in Directory.GetFiles(dir, filter, SearchOption.AllDirectories))
+				{
+					results.Add(file);
+				}
+			}
+		}
+		return results.OrderBy(Path.GetFileName);
 	}
 
 	private static IEnumerable<GorillaMaterial> LoadMaterials(IEnumerable<string> materialFiles)
@@ -102,6 +144,30 @@ public class AssetLoader : IAssetLoader
 			catch (Exception ex)
 			{
 				Debug.LogError("Failed to load hat cosmetic " + hatFile + ": " + ex);
+			}
+		}
+		return list;
+	}
+
+	private static IEnumerable<GorillaCustomAsset> LoadCustomAssets(IEnumerable<string> files, GorillaCustomAsset.AssetKind kind)
+	{
+		List<GorillaCustomAsset> list = new List<GorillaCustomAsset>();
+		foreach (string file in files)
+		{
+			try
+			{
+				if (kind == GorillaCustomAsset.AssetKind.Holdable)
+				{
+					list.AddRange(GorillaCustomAsset.LoadHoldablePair(file));
+				}
+				else
+				{
+					list.Add(new GorillaCustomAsset(file, kind));
+				}
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError($"Failed to load {kind} cosmetic {file}: {ex}");
 			}
 		}
 		return list;
