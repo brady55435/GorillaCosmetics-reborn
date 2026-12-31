@@ -1,20 +1,10 @@
+<img width="1919" height="1079" alt="Screenshot 2026-12-31 135154" src="https://github.com/user-attachments/assets/9d9a8c3c-4da5-4792-8750-844561a892c3" />
+<img width="1919" height="1079" alt="Screenshot 2026-12-31 141214" src="https://github.com/user-attachments/assets/5113ab5a-ea09-4a9c-8667-bd4e0f4b6e77" />
+
 # Gorilla Cosmetics Reborn (v3.1.0)
 
-A Unity 6 / URP port of **GorillaCosmetics** for Gorilla Tag that lets you equip custom hats, materials, badges, dual-hand holdables, and shirts directly from the Stump Wardrobe.
+A Unity 6 port of **GorillaCosmetics** for Gorilla Tag that lets you equip custom hats, materials, badges, holdables, and shirts directly from the Stump Wardrobe.
 
-## Features
-- **Unity 6 & URP Ready:** Automatically upgrades legacy Built-in materials while preserving custom URP-compatible shaders (such as `Matrix`, `TV Static`, `Rainbow`, `OutlinedFur`, and `Gold`).
-- **No Utilla Required:** Works standalone with BepInEx 5.
-- **Built-in Stump Mirror:** Spawns a VR-friendly Stump Mirror automatically (and auto-detects standalone `StumpMirror` so there is never a duplicate).
-- **Full Custom Cosmetic Support:**
-  - **Hats** (`.hat`, `.ghat`)
-  - **Materials** (`.gmat`, `.material`, `.cmat`) with colorable & animated support
-  - **Badges** (`.badge`)
-  - **Dual-Hand Holdables** (`.holdable`) — equip separate left `(L)` and right `(R)` hand items at the same time
-  - **Shirts** (`.gshirt`, `.shirt`)
-- **Clean Wardrobe UI:** Only shows category buttons for cosmetic types you actually have installed, with lit/unlit `<` and `>` page arrows.
-- **Embedded Photon Networking:** Syncs all 6 cosmetic slots with other mod users via direct `PhotonNetwork.RaiseEvent` packets without adding any custom player properties.
-- **Stock Cosmetics + Holdable Included:** Comes pre-packaged with the classic stock `.hat` / `.gmat` pack plus `Galxay Knife.holdable`.
 
 ## Installation
 
