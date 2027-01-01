@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace GorillaCosmetics;
 
-[BepInPlugin("org.legoandmars.gorillatag.gorillacosmetics", "Gorilla Cosmetics", "3.1.2")]
+[BepInPlugin("org.legoandmars.gorillatag.gorillacosmetics", "Gorilla Cosmetics", "3.1.3")]
 public class Plugin : BaseUnityPlugin
 {
 	public static IAssetLoader AssetLoader { get; private set; }
