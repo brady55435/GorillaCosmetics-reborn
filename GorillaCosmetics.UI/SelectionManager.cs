@@ -22,6 +22,14 @@ public class SelectionManager : ISelectionManager
 
 	private const string MaterialPlayerPrefKey = "materialCosmetic";
 
+	private const string BadgePlayerPrefKey = "GC_Badge";
+
+	private const string LeftHoldablePlayerPrefKey = "GC_LeftHoldable";
+
+	private const string RightHoldablePlayerPrefKey = "GC_RightHoldable";
+
+	private const string ShirtPlayerPrefKey = "GC_Shirt";
+
 	private ISelectionManager.SelectionView view;
 
 	private ICustomCosmeticsController offlineCustomCosmeticsController;
@@ -164,6 +172,50 @@ public class SelectionManager : ISelectionManager
 				SetMaterial(mat);
 			}
 		}
+
+		string badgeName = PlayerPrefs.GetString(BadgePlayerPrefKey, "");
+		if (!string.IsNullOrEmpty(badgeName))
+		{
+			GorillaCustomAsset badge = FindSavedCustomAsset(badges, badgeName);
+			if (badge != null) SetBadge(badge);
+		}
+
+		string leftHoldName = PlayerPrefs.GetString(LeftHoldablePlayerPrefKey, "");
+		if (!string.IsNullOrEmpty(leftHoldName))
+		{
+			GorillaCustomAsset leftHold = FindSavedCustomAsset(holdables, leftHoldName, GorillaCustomAsset.HandSide.Left);
+			if (leftHold != null) SetHoldable(leftHold);
+		}
+
+		string rightHoldName = PlayerPrefs.GetString(RightHoldablePlayerPrefKey, "");
+		if (!string.IsNullOrEmpty(rightHoldName))
+		{
+			GorillaCustomAsset rightHold = FindSavedCustomAsset(holdables, rightHoldName, GorillaCustomAsset.HandSide.Right);
+			if (rightHold != null) SetHoldable(rightHold);
+		}
+
+		string shirtName = PlayerPrefs.GetString(ShirtPlayerPrefKey, "");
+		if (!string.IsNullOrEmpty(shirtName))
+		{
+			GorillaCustomAsset shirt = FindSavedCustomAsset(shirts, shirtName);
+			if (shirt != null) SetShirt(shirt);
+		}
+	}
+
+	private static GorillaCustomAsset FindSavedCustomAsset(List<GorillaCustomAsset> list, string name, GorillaCustomAsset.HandSide? handSide = null)
+	{
+		if (list == null || string.IsNullOrWhiteSpace(name)) return null;
+		string target = name.Trim();
+		foreach (GorillaCustomAsset item in list)
+		{
+			if (item?.Descriptor?.Name == null) continue;
+			if (handSide.HasValue && item.HoldableHand != handSide.Value) continue;
+			if (string.Equals(item.Descriptor.Name.Trim(), target, StringComparison.OrdinalIgnoreCase))
+			{
+				return item;
+			}
+		}
+		return null;
 	}
 
 	private void CreateEnableButton()
@@ -740,6 +792,8 @@ public class SelectionManager : ISelectionManager
 	public void SetBadge(GorillaCustomAsset badge)
 	{
 		if (badge == null) { ResetBadge(); return; }
+		PlayerPrefs.SetString(BadgePlayerPrefKey, badge.Descriptor?.Name ?? "");
+		PlayerPrefs.Save();
 		CurrentBadge = badge;
 		offlineCustomCosmeticsController?.SetBadge(badge);
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
@@ -752,6 +806,8 @@ public class SelectionManager : ISelectionManager
 
 	public void ResetBadge()
 	{
+		PlayerPrefs.SetString(BadgePlayerPrefKey, "");
+		PlayerPrefs.Save();
 		CurrentBadge = null;
 		offlineCustomCosmeticsController?.ResetBadge();
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
@@ -766,9 +822,16 @@ public class SelectionManager : ISelectionManager
 	{
 		if (holdable == null) { ResetHoldable(); return; }
 		if (holdable.HoldableHand == GorillaCustomAsset.HandSide.Left)
+		{
 			CurrentLeftHoldable = holdable;
+			PlayerPrefs.SetString(LeftHoldablePlayerPrefKey, holdable.Descriptor?.Name ?? "");
+		}
 		else
+		{
 			CurrentRightHoldable = holdable;
+			PlayerPrefs.SetString(RightHoldablePlayerPrefKey, holdable.Descriptor?.Name ?? "");
+		}
+		PlayerPrefs.Save();
 		offlineCustomCosmeticsController?.SetHoldable(holdable);
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
 		{
@@ -780,8 +843,17 @@ public class SelectionManager : ISelectionManager
 
 	public void ResetHoldable(bool leftHand)
 	{
-		if (leftHand) CurrentLeftHoldable = null;
-		else CurrentRightHoldable = null;
+		if (leftHand)
+		{
+			CurrentLeftHoldable = null;
+			PlayerPrefs.SetString(LeftHoldablePlayerPrefKey, "");
+		}
+		else
+		{
+			CurrentRightHoldable = null;
+			PlayerPrefs.SetString(RightHoldablePlayerPrefKey, "");
+		}
+		PlayerPrefs.Save();
 		offlineCustomCosmeticsController?.ResetHoldable(leftHand);
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
 		{
@@ -795,6 +867,9 @@ public class SelectionManager : ISelectionManager
 	{
 		CurrentLeftHoldable = null;
 		CurrentRightHoldable = null;
+		PlayerPrefs.SetString(LeftHoldablePlayerPrefKey, "");
+		PlayerPrefs.SetString(RightHoldablePlayerPrefKey, "");
+		PlayerPrefs.Save();
 		offlineCustomCosmeticsController?.ResetHoldable();
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
 		{
@@ -807,6 +882,8 @@ public class SelectionManager : ISelectionManager
 	public void SetShirt(GorillaCustomAsset shirt)
 	{
 		if (shirt == null) { ResetShirt(); return; }
+		PlayerPrefs.SetString(ShirtPlayerPrefKey, shirt.Descriptor?.Name ?? "");
+		PlayerPrefs.Save();
 		CurrentShirt = shirt;
 		offlineCustomCosmeticsController?.SetShirt(shirt);
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
@@ -819,6 +896,8 @@ public class SelectionManager : ISelectionManager
 
 	public void ResetShirt()
 	{
+		PlayerPrefs.SetString(ShirtPlayerPrefKey, "");
+		PlayerPrefs.Save();
 		CurrentShirt = null;
 		offlineCustomCosmeticsController?.ResetShirt();
 		if (PhotonNetwork.InRoom && VRRig.LocalRig != null)
