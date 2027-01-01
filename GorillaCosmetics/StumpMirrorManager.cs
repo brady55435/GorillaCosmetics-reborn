@@ -139,10 +139,11 @@ internal static class StumpMirrorManager
 
 	private static void AttachMirrorCamera(MeshRenderer glassRenderer, int materialIndex, Transform root)
 	{
-		_mirrorRt = new RenderTexture(512, 1024, 16, RenderTextureFormat.ARGB32)
+		_mirrorRt = new RenderTexture(512, 1024, 24, RenderTextureFormat.ARGB32)
 		{
 			name = "OldStumpMirror_RT",
-			filterMode = FilterMode.Bilinear
+			filterMode = FilterMode.Bilinear,
+			vrUsage = VRTextureUsage.None
 		};
 		_mirrorRt.Create();
 
@@ -210,6 +211,60 @@ internal static class StumpMirrorManager
 			mask &= ~(1 << firstPersonOnlyLayer);
 
 		mirrorCam.cullingMask = mask;
+		ConfigureUrpCameraData(mirrorCam);
+		mirrorCam.enabled = true;
+		camObj.AddComponent<MirrorRenderDriver>().Initialize(mirrorCam, glassRenderer.transform);
+	}
+
+	private static void ConfigureUrpCameraData(Camera cam)
+	{
+		if (cam == null) return;
+		try
+		{
+			Type urpCamDataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+			if (urpCamDataType == null) return;
+
+			Component camData = cam.GetComponent(urpCamDataType) ?? cam.gameObject.AddComponent(urpCamDataType);
+			if (camData == null) return;
+
+			urpCamDataType.GetProperty("allowXRRendering")?.SetValue(camData, false);
+			urpCamDataType.GetProperty("renderPostProcessing")?.SetValue(camData, false);
+			urpCamDataType.GetProperty("renderShadows")?.SetValue(camData, false);
+
+			PropertyInfo reqColor = urpCamDataType.GetProperty("requiresColorOption");
+			if (reqColor != null && reqColor.PropertyType.IsEnum)
+				reqColor.SetValue(camData, Enum.ToObject(reqColor.PropertyType, 0));
+
+			PropertyInfo reqDepth = urpCamDataType.GetProperty("requiresDepthOption");
+			if (reqDepth != null && reqDepth.PropertyType.IsEnum)
+				reqDepth.SetValue(camData, Enum.ToObject(reqDepth.PropertyType, 0));
+		}
+		catch { }
+	}
+
+	private sealed class MirrorRenderDriver : MonoBehaviour
+	{
+		private Camera _cam;
+		private Transform _mirrorTransform;
+		private float _nextRenderTime;
+
+		public void Initialize(Camera cam, Transform mirrorTransform)
+		{
+			_cam = cam;
+			_mirrorTransform = mirrorTransform;
+		}
+
+		private void LateUpdate()
+		{
+			if (_cam == null || _mirrorTransform == null || Time.unscaledTime < _nextRenderTime)
+				return;
+
+			_nextRenderTime = Time.unscaledTime + 0.25f;
+			Camera mainCam = Camera.main;
+			bool nearMirror = mainCam == null || Vector3.SqrMagnitude(mainCam.transform.position - _mirrorTransform.position) <= 256f;
+			if (_cam.enabled != nearMirror)
+				_cam.enabled = nearMirror;
+		}
 	}
 
 	private static Vector3 ComputeGlassNormal(MeshRenderer glassRenderer, int submeshIndex, Transform root)

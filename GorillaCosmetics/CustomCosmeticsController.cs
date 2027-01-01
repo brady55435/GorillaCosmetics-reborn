@@ -30,9 +30,13 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 
 	private bool _cachedOriginals;
 
+	public bool HasAppliedCustomMaterial { get; private set; }
+
 	private VRRig rig;
 
 	private Player currentPlayer;
+
+	private float _nextStaticFlickerTime;
 
 	public int MatIndex { get; private set; }
 
@@ -102,22 +106,41 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 		{
 			return;
 		}
-		string matName = CurrentMaterial.Descriptor?.Name ?? "";
-		bool isAnimated = matName.IndexOf("anim", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-		                  matName.IndexOf("scroll", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-		                  matName.IndexOf("static", System.StringComparison.OrdinalIgnoreCase) >= 0;
-		if (!isAnimated)
-		{
-			return;
-		}
 		Material activeMat = rig.materialsToChangeTo[MatIndex];
-		if (activeMat == null || activeMat.shader == null || !activeMat.shader.name.StartsWith("Universal Render Pipeline/"))
+		if (activeMat == null)
 		{
 			return;
 		}
-		Vector2 offset = new Vector2((Time.time * 0.25f) % 1f, (Time.time * 0.12f) % 1f);
-		if (activeMat.HasProperty("_BaseMap")) activeMat.SetTextureOffset("_BaseMap", offset);
-		if (activeMat.HasProperty("_MainTex")) activeMat.SetTextureOffset("_MainTex", offset);
+		string matName = CurrentMaterial.Descriptor?.Name ?? "";
+		if (matName.IndexOf("rainbow", System.StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			Color c = Color.HSVToRGB((Time.time * 0.25f) % 1f, 0.88f, 1f);
+			if (activeMat.HasProperty("_BaseColor")) activeMat.SetColor("_BaseColor", c);
+			if (activeMat.HasProperty("_Color")) activeMat.SetColor("_Color", c);
+		}
+		else if (matName.IndexOf("static", System.StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			if (Time.unscaledTime >= _nextStaticFlickerTime)
+			{
+				_nextStaticFlickerTime = Time.unscaledTime + 0.04f;
+				Vector2 offset = new Vector2(UnityEngine.Random.value, UnityEngine.Random.value);
+				if (activeMat.HasProperty("_BaseMap")) activeMat.SetTextureOffset("_BaseMap", offset);
+				if (activeMat.HasProperty("_MainTex")) activeMat.SetTextureOffset("_MainTex", offset);
+			}
+		}
+		else if (matName.IndexOf("matrix", System.StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			Vector2 offset = new Vector2(0f, (Time.time * 0.45f) % 1f);
+			if (activeMat.HasProperty("_BaseMap")) activeMat.SetTextureOffset("_BaseMap", offset);
+			if (activeMat.HasProperty("_MainTex")) activeMat.SetTextureOffset("_MainTex", offset);
+		}
+		else if (matName.IndexOf("anim", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+		         matName.IndexOf("scroll", System.StringComparison.OrdinalIgnoreCase) >= 0)
+		{
+			Vector2 offset = new Vector2((Time.time * 0.25f) % 1f, (Time.time * 0.12f) % 1f);
+			if (activeMat.HasProperty("_BaseMap")) activeMat.SetTextureOffset("_BaseMap", offset);
+			if (activeMat.HasProperty("_MainTex")) activeMat.SetTextureOffset("_MainTex", offset);
+		}
 	}
 
 	private string GetPlayerName()
@@ -371,7 +394,10 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 		}
 		Plugin.Log($"Player: {GetPlayerName()} changing color to {red}, {green}, {blue}");
 		Color color = new Color(red, green, blue);
-		defaultMaterial.color = color;
+		if (defaultMaterial != null)
+		{
+			defaultMaterial.color = color;
+		}
 		if (CurrentMaterial != null)
 		{
 			Material material = rig.materialsToChangeTo[MatIndex];
@@ -387,6 +413,14 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 				}
 				ApplyMaterialToRenderers(material);
 			}
+		}
+	}
+
+	public void ClearCustomOverrideIfActive()
+	{
+		if (HasAppliedCustomMaterial)
+		{
+			ApplyMaterialToRenderers(null);
 		}
 	}
 
@@ -438,11 +472,12 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 			SkinnedMeshRenderer bodyNoHead = tr.Field("bodyNoHead").GetValue<SkinnedMeshRenderer>();
 			if (mat != null)
 			{
+				HasAppliedCustomMaterial = true;
 				rig.bodyRenderer.SetSkinMaterials(mat, chestMat, true);
 				ApplyBodyAndChest(bodyDefault, mat, chestMat);
 				ApplyBodyAndChest(bodyNoHead, mat, chestMat);
 			}
-			else
+			else if (HasAppliedCustomMaterial)
 			{
 				rig.bodyRenderer.ResetBodyMaterial();
 				if (bodyDefault != null && _origBodyDefaultMats != null)
@@ -455,12 +490,17 @@ public class CustomCosmeticsController : MonoBehaviourPunCallbacks, ICustomCosme
 		{
 			if (mat != null)
 			{
+				HasAppliedCustomMaterial = true;
 				ApplyBodyAndChest(rig.mainSkin, mat, chestMat);
 			}
-			else if (_origMainSkinMats != null)
+			else if (HasAppliedCustomMaterial && _origMainSkinMats != null)
 			{
 				rig.mainSkin.sharedMaterials = (Material[])_origMainSkinMats.Clone();
 			}
+		}
+		if (mat == null)
+		{
+			HasAppliedCustomMaterial = false;
 		}
 	}
 

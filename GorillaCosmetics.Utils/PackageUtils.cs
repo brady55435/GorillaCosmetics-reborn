@@ -5,7 +5,6 @@ using System.Text;
 using GorillaCosmetics.Data;
 using Newtonsoft.Json;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace GorillaCosmetics.Utils;
 
@@ -137,32 +136,6 @@ public static class PackageUtils
 		}
 	}
 
-	private static bool HasUrpRenderablePass(Shader shader)
-	{
-		if (shader == null || !shader.isSupported || shader.passCount <= 0)
-		{
-			return false;
-		}
-		ShaderTagId lightModeTag = new ShaderTagId("LightMode");
-		for (int p = 0; p < shader.passCount; p++)
-		{
-			ShaderTagId lightMode = shader.FindPassTagValue(p, lightModeTag);
-			if (lightMode == ShaderTagId.none)
-			{
-				return true;
-			}
-			string modeName = lightMode.name;
-			if (modeName == "SRPDefaultUnlit" ||
-			    modeName == "UniversalForward" ||
-			    modeName == "UniversalForwardOnly" ||
-			    modeName == "LightweightForward")
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
 	public static void UpgradeMaterialForURP(Material mat)
 	{
 		if (mat == null)
@@ -170,30 +143,19 @@ public static class PackageUtils
 			return;
 		}
 		string shaderName = mat.shader != null ? mat.shader.name : "";
-		bool isKnownBuiltin =
-			shaderName == "" ||
-			shaderName == "Standard" ||
-			shaderName == "Standard (Specular setup)" ||
-			shaderName == "Autodesk Interactive" ||
-			shaderName == "Hidden/InternalErrorShader" ||
-			shaderName.StartsWith("Legacy Shaders/") ||
-			shaderName.StartsWith("Mobile/") ||
-			shaderName.StartsWith("Nature/");
+		bool isSpiUrpSafe =
+			mat.shader != null && mat.shader.isSupported &&
+			(shaderName.StartsWith("Universal Render Pipeline/") ||
+			 shaderName.StartsWith("GorillaTag/") ||
+			 shaderName == "Sprites/Default" ||
+			 shaderName.StartsWith("TextMeshPro/"));
 
-		bool isKnownUrp =
-			shaderName.StartsWith("Universal Render Pipeline/") ||
-			shaderName.StartsWith("GorillaTag/") ||
-			shaderName == "Sprites/Default" ||
-			shaderName.StartsWith("TextMeshPro/") ||
-			shaderName.StartsWith("Unlit/");
-
-		if (mat.shader != null && mat.shader.isSupported && !isKnownBuiltin && (isKnownUrp || HasUrpRenderablePass(mat.shader)))
+		if (isSpiUrpSafe)
 		{
-			Plugin.Log($"GorillaCosmetics: Keeping original shader '{shaderName}' on material '{mat.name}'");
 			return;
 		}
 
-		Plugin.Log($"GorillaCosmetics: Upgrading shader '{shaderName}' on material '{mat.name}' to URP Lit");
+		Plugin.Log($"GorillaCosmetics: Upgrading shader '{shaderName}' on material '{mat.name}' to URP Lit for VR stereo");
 
 		Shader urpShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Simple Lit") ?? Shader.Find("GorillaTag/UberShader");
 		if (urpShader == null)

@@ -9,11 +9,15 @@ internal class ChangeMaterialPatch
 	internal static void Prefix(VRRig __instance, out bool __state, ref int materialIndex)
 	{
 		bool flag = false;
-		ICustomCosmeticsController component = __instance.gameObject.GetComponent<ICustomCosmeticsController>();
-		if (component != null && materialIndex == 0)
+		if (materialIndex == 0 &&
+		    __instance.GetComponent<CustomCosmeticsController>() is CustomCosmeticsController ccc &&
+		    ccc.CurrentMaterial != null &&
+		    ccc.MatIndex > 0 &&
+		    __instance.materialsToChangeTo != null &&
+		    ccc.MatIndex < __instance.materialsToChangeTo.Length)
 		{
 			flag = true;
-			materialIndex = component.MatIndex;
+			materialIndex = ccc.MatIndex;
 		}
 		__state = flag;
 	}
@@ -23,15 +27,14 @@ internal class ChangeMaterialPatch
 		if (__state)
 		{
 			__instance.setMatIndex = 0;
-			ICustomCosmeticsController component = __instance.gameObject.GetComponent<ICustomCosmeticsController>();
-			if (component is CustomCosmeticsController ccc && ccc.CurrentMaterial != null)
+			if (__instance.GetComponent<CustomCosmeticsController>() is CustomCosmeticsController ccc && ccc.CurrentMaterial != null)
 			{
 				ccc.ApplyCurrentMaterial();
 			}
 		}
-		else
+		else if (__instance.GetComponent<CustomCosmeticsController>() is CustomCosmeticsController ccc)
 		{
-			__instance.bodyRenderer?.SetSkinMaterials(null, null, false);
+			ccc.ClearCustomOverrideIfActive();
 		}
 	}
 }
