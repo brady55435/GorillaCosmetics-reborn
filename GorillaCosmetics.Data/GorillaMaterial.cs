@@ -111,55 +111,11 @@ public class GorillaMaterial : IAsset
 		}
 		else if (lower.Contains("gold"))
 		{
-			Texture baseMap = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
-			Texture bumpMap = mat.HasProperty("_BumpMap") ? mat.GetTexture("_BumpMap") : null;
-			Texture metallicMap = mat.HasProperty("_MetallicGlossMap") ? mat.GetTexture("_MetallicGlossMap") : null;
-
-			Shader uber = Shader.Find("GorillaTag/UberShader");
-			if (uber != null)
-			{
-				mat.shader = uber;
-			}
-
-			Color goldCol = new Color(0.95f, 0.74f, 0.12f, 1f);
+			Color goldCol = new Color(1f, 0.80f, 0.20f, 1f);
 			if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", goldCol);
 			if (mat.HasProperty("_Color")) mat.SetColor("_Color", goldCol);
-			if (baseMap != null && mat.HasProperty("_BaseMap"))
-			{
-				mat.SetTexture("_BaseMap", baseMap);
-				mat.EnableKeyword("_USE_TEXTURE");
-			}
-			if (bumpMap != null && mat.HasProperty("_BumpMap"))
-			{
-				mat.SetTexture("_BumpMap", bumpMap);
-				mat.EnableKeyword("_NORMALMAP");
-			}
-			if (metallicMap != null && mat.HasProperty("_MetallicGlossMap"))
-			{
-				mat.SetTexture("_MetallicGlossMap", metallicMap);
-				mat.EnableKeyword("_METALLICSPECGLOSSMAP");
-			}
-
-			if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.85f);
-			if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.92f);
-			if (mat.HasProperty("_SpecularHighlights")) mat.SetFloat("_SpecularHighlights", 1f);
-			if (mat.HasProperty("_EnvironmentReflections")) mat.SetFloat("_EnvironmentReflections", 1f);
-			mat.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
-			mat.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-			mat.DisableKeyword("_EMISSION");
-
-			mat.EnableKeyword("_REFLECTIONS");
-			if (mat.HasProperty("_ReflectTint")) mat.SetColor("_ReflectTint", new Color(1.0f, 0.86f, 0.30f, 1f));
-			if (mat.HasProperty("_ReflectOpacity")) mat.SetFloat("_ReflectOpacity", 0.85f);
-			if (mat.HasProperty("_ReflectExposure")) mat.SetFloat("_ReflectExposure", 1.4f);
-			if (mat.HasProperty("_ReflectTex") && mat.GetTexture("_ReflectTex") == null)
-			{
-				Cubemap cubemap = Resources.FindObjectsOfTypeAll<Cubemap>().FirstOrDefault();
-				if (cubemap != null)
-				{
-					mat.SetTexture("_ReflectTex", cubemap);
-				}
-			}
+			if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.92f);
+			if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.82f);
 		}
 		else if (lower.Contains("ice"))
 		{
