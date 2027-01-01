@@ -5,7 +5,7 @@
 
 A Unity 6 port of **GorillaCosmetics** for Gorilla Tag that lets you equip custom hats, materials, badges, holdables, and shirts directly from the Stump Wardrobe.
 
-**If you'd like to create Materials or Hats,the unity project can be found here but I haven't tested it yet so idk if it works but I will fix it soon if it doesn't work**
+**If you'd like to create Materials, hats, badges, shirts, or holdables the unity project can be found here**
 [Project](https://github.com/brady55435/GorillaCosmeticsRebornUnityProject)
 
 ### Supported Cosmetic File Types
